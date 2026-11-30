@@ -159,21 +159,31 @@
             id="btnAddMoreFiles"
             onclick="browseSourceFile(true)" 
             class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center space-x-1 transition"
-            title="Add more files to the bulk queue (max 12)"
+            title="Add more files to the queue (max 12)"
           >
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Add</span>
+          </button>
+
+          <button 
+            id="btnClearAllFiles"
+            onclick="clearFileQueue()" 
+            class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center space-x-1 transition"
+            title="Clear all selected source files"
+          >
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Clear All</span>
           </button>
           
           <!-- Hidden fallback input (supports multiple selection up to 12 files) -->
           <input type="file" id="fallbackFileInput" class="hidden" accept=".xlsx,.xls,.csv" multiple />
         </div>
 
-        <!-- Bulk Queue List (shown when 2+ files queued, max 12) -->
+        <!-- Queued Files List (shown when 1+ files queued, max 12) -->
         <div id="bulkQueuePanel" class="hidden p-2.5 rounded-lg bg-[#0b0d13] border border-emerald-500/30 space-y-2">
           <div class="flex items-center justify-between text-[10px] font-mono">
-            <span class="text-emerald-400 font-bold uppercase tracking-wider">Bulk Processing Queue (Max 12 Files)</span>
-            <button onclick="clearFileQueue()" class="text-zinc-400 hover:text-red-400 transition">Clear All</button>
+            <span id="queueHeaderTitle" class="text-emerald-400 font-bold uppercase tracking-wider">Selected Source File(s) (Max 12)</span>
+            <button onclick="clearFileQueue()" class="text-zinc-400 hover:text-red-400 font-semibold transition">Clear All</button>
           </div>
           <div id="bulkQueueList" class="max-h-28 overflow-y-auto space-y-1 pr-1"></div>
         </div>
@@ -333,20 +343,10 @@
         <button 
           id="btnProcess"
           onclick="runIngestPipeline()"
-          class="flex-1 w-full sm:w-auto px-5 py-3 rounded-lg font-mono font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.01]"
+          class="flex-1 w-full px-5 py-3 rounded-lg font-mono font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.01]"
         >
           <i data-lucide="play" class="w-4 h-4 fill-current"></i>
           <span id="btnProcessText">Ingest &amp; Generate EIB Spreadsheet</span>
-        </button>
-
-        <button 
-          type="button"
-          onclick="runBatchProcessBoth()"
-          class="w-full sm:w-auto px-4 py-3 rounded-lg font-mono font-bold text-xs bg-app-elevated hover:bg-zinc-700 text-zinc-200 border border-app-border flex items-center justify-center space-x-2 transition hover:scale-[1.01]"
-          title="Process both 2026 and 2025 raw accounting files into destination directory"
-        >
-          <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
-          <span>Process Both (2025 + 2026)</span>
         </button>
       </section>
 
@@ -996,7 +996,9 @@
       const count = queuedFiles.length;
       const badge = document.getElementById("bulkCountBadge");
       const btnAdd = document.getElementById("btnAddMoreFiles");
+      const btnClear = document.getElementById("btnClearAllFiles");
       const queuePanel = document.getElementById("bulkQueuePanel");
+      const queueHeaderTitle = document.getElementById("queueHeaderTitle");
       const queueList = document.getElementById("bulkQueueList");
       const pathInput = document.getElementById("sourcePathInput");
       const labelEl = document.getElementById("sourceFileNameLabel");
@@ -1008,7 +1010,7 @@
 
       if (badge) {
         badge.innerText = `${count} / ${MAX_BULK_FILES} Queued`;
-        badge.className = count > 1
+        badge.className = count >= 1
           ? "text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold"
           : "text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-app-border";
       }
@@ -1016,6 +1018,30 @@
       if (btnAdd) {
         if (count >= 1 && count < MAX_BULK_FILES) btnAdd.classList.remove("hidden");
         else btnAdd.classList.add("hidden");
+      }
+
+      if (btnClear) {
+        if (count >= 1) btnClear.classList.remove("hidden");
+        else btnClear.classList.add("hidden");
+      }
+
+      if (count >= 1) {
+        queuePanel.classList.remove("hidden");
+        if (queueHeaderTitle) {
+          queueHeaderTitle.innerText = count === 1
+            ? "Selected Source File (1 / 12 Queued)"
+            : `Bulk Processing Queue (${count} / ${MAX_BULK_FILES} Files)`;
+        }
+        queueList.innerHTML = queuedFiles.map((f, idx) => `
+          <div class="flex items-center justify-between px-2 py-1 rounded bg-app-surface border border-app-border/70 text-[11px] font-mono">
+            <div class="flex items-center space-x-2 truncate">
+              <span class="text-emerald-400 font-bold">${idx + 1}.</span>
+              <span class="text-zinc-200 truncate" title="${f.filepath}">${f.filename}</span>
+              <span class="text-zinc-500">(${f.total_rows ?? '?'} lines)</span>
+            </div>
+            <button onclick="removeQueuedFile(${idx})" class="text-zinc-500 hover:text-red-400 px-1 font-bold" title="Remove file">&times;</button>
+          </div>
+        `).join("");
       }
 
       if (count === 0) {
@@ -1035,7 +1061,6 @@
         currentSourcePath = f.filepath;
         currentSourceFilename = f.filename;
         pathInput.value = f.filepath;
-        queuePanel.classList.add("hidden");
         labelEl.className = "text-white font-bold";
         const rowsStr = f.total_rows !== undefined && f.total_rows !== null ? ` — ${f.total_rows} lines, ${f.total_journals || 1} journals` : "";
         labelEl.innerText = `${f.filename}${rowsStr}`;
@@ -1053,17 +1078,6 @@
         currentSourcePath = queuedFiles[0].filepath;
         currentSourceFilename = `${count} files queued`;
         pathInput.value = `Bulk Queue: ${count} files selected (${totalRows} total rows)`;
-        queuePanel.classList.remove("hidden");
-        queueList.innerHTML = queuedFiles.map((f, idx) => `
-          <div class="flex items-center justify-between px-2 py-1 rounded bg-app-surface border border-app-border/70 text-[11px] font-mono">
-            <div class="flex items-center space-x-2 truncate">
-              <span class="text-emerald-400 font-bold">${idx + 1}.</span>
-              <span class="text-zinc-200 truncate" title="${f.filepath}">${f.filename}</span>
-              <span class="text-zinc-500">(${f.total_rows ?? '?'} lines)</span>
-            </div>
-            <button onclick="removeQueuedFile(${idx})" class="text-zinc-500 hover:text-red-400 px-1 font-bold" title="Remove file">&times;</button>
-          </div>
-        `).join("");
         labelEl.className = "text-emerald-400 font-bold";
         labelEl.innerText = `Bulk Batch: ${count} / ${MAX_BULK_FILES} files (${totalRows} total line records)`;
         schemaBadge.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i><span>${totalAuto} Batch Auto-Mappings${aiIndicator}</span>`;
