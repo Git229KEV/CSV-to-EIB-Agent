@@ -41,7 +41,7 @@ This skill provides comprehensive instructions, accounting domain rules, field s
   - `External Reference ID` (`Col U` / Col 21): Line-level external reference.
   - `Budget Date` (`Col V` / Col 22): Formatted as `YYYY-MM-DD`.
   - `Revenue Category` (`Col W` / Col 23): Worktag Revenue Category ID.
-  - `Spend Category` (`Col Y` / Col 25): Master lookup from `spend category 1.xlsx` (155 accounts) based on Ledger Account, with fallback to source spend category.
+  - `Spend Category` (`Col Y` / Col 25): Master lookup from `Spend Categories.xlsx` (159 accounts) based on Ledger Account, with fallback to source spend category.
   - `Cost Center` (`Col AA` / Col 27): **Strictly formatted as a 3-digit text** (e.g. `'000'`, `'090'`, `'070'`, `'200'`) with leading zeros preserved.
   - `Intercompany Affiliate` (`Col AC` / Col 29): Auto-detected across Workday & ERP column variants. **All underscores must be stripped with zero spaces added** (e.g. `'LE_04'` -> `'LE04'`).
   - `Balancing Worktag Affiliate` (`Col AE` / Col 31): Business Unit worktag.
@@ -95,7 +95,7 @@ When analyzing arbitrary CSV or Excel files from any ERP system (SAP, Oracle, Ne
    - Never fall back to header memo.
 
 5. **Spend Category Master Lookup**:
-   - Match `Ledger Account` against `spend category 1.xlsx` (155 accounts). If matched, populate Column Y. If not matched in master table, fallback to source `Spend Category` column if present.
+   - Match `Ledger Account` against `Spend Categories.xlsx` (159 accounts). If matched, populate Column Y. If not matched in master table, fallback to source `Spend Category` column if present.
 
 6. **Debit / Credit Balance Invariant**:
    - Total Debits must equal Total Credits with `$0.00` variance.

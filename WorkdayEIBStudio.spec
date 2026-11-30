@@ -10,6 +10,7 @@ added_files = [
     ('source', 'source'),
     ('target', 'target'),
     ('skills', 'skills'),
+    ('Spend Categories.xlsx', '.'),
     ('spend category 1.xlsx', '.'),
     ('spend category.xlsx', '.'),
     ('mapping_import_accounting_journal.json', '.'),

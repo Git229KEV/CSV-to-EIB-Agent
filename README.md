@@ -41,7 +41,7 @@
 ### Key Capabilities at a Glance
 - **Native Zero-Port Desktop Architecture**: Powered by `pywebview` (WinForms/WebView2) with direct JavaScript-to-Python IPC (`window.pywebview.api`). Requires **no local HTTP servers, no open ports, and no network configuration**.
 - **Dual Transformation Engine (Local Rule Engine + Claude AI Agent)**:
-  - **Local Rule Engine (Deterministic)**: Ultra-fast offline ingestion engine powered by `_PandasLite` and `spend category 1.xlsx` (155 rules).
+  - **Local Rule Engine (Deterministic)**: Ultra-fast offline ingestion engine powered by `_PandasLite` and `Spend Categories.xlsx` (159 rules).
   - **Claude AI Agent Engine (Autonomous)**: Anthropic Messages API agent guided by `skills/workday-eib-mapper/SKILL.md` supporting `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5`, and `claude-fable-5-2`. Provides semantic field mapping, accounting reasoning, multi-sheet aggregation, and automatic recovery.
 - **Top-Right Engine Selector & Ingestion Settings Modal**:
   - Quick-switch header button (`#topEngineBtn`) with dynamic state (`cpu` vs `bot`), status dot, and one-click modal.
@@ -50,7 +50,7 @@
   - **Two-Sheet Relational (`v45.1`)**: Populates `Import Accounting Journal` (Sheet 1 — Journal Headers) and `Journal Entry Line Replacement` (Sheet 2 — Journal Lines) linked via `Header Key`.
   - **Single-Sheet Unified (`v46.0`, `v47.0`, `v48.0`)**: Populates `Submit Accounting Journal` across 96 Workday metadata columns with dedicated 1:1 worktag columns.
   - **EIB Workbook Extraction**: Detects Workday Row 5 `Fields` and joins multi-sheet EIB workbooks automatically.
-- **Automated Spend Category Lookup Engine**: Cross-references every line's `Ledger Account` against `spend category 1.xlsx` (155 ledger account rules) and injects the matching Workday `Spend Category` (`SC048`, `SC049`, `SC088`, `SC098`, `SC109`, `SC110`, etc.).
+- **Automated Spend Category Lookup Engine**: Cross-references every line's `Ledger Account` against `Spend Categories.xlsx` (159 ledger account rules) and injects the matching Workday `Spend Category` (`SC048`, `SC049`, `SC088`, `SC098`, `SC109`, `SC110`, `SC078`, `SC192`, etc.).
 - **100% Financial Balance & Data Hygiene Verification**: Automatically validates `Total Debits == Total Credits` (`$0.00` net variance), enforces strict blank handling on `NULL` memo cells, preserves explicit `0.0` amounts, completely strips underscores from Intercompany Affiliate (e.g. `LE_04` -> `LE04`), and formats 3-digit Cost Centers (`000`, `070`, `090`, `200`) as Excel text `@`.
 
 ---
@@ -75,7 +75,7 @@ flowchart TD
 
     subgraph ENGINE["Core Transformation Engine (run_agent.py)"]
         G["_PandasLite Reader<br/>OpenPyXL + UTF-8 CSV DictReader"]
-        H["Spend Category Lookup<br/>spend category 1.xlsx (155 Accounts)"]
+        H["Spend Category Lookup<br/>Spend Categories.xlsx (159 Accounts)"]
         I{"Template Inspector<br/>Two-Sheet vs Single-Sheet?"}
         J["Two-Sheet Mapper (v45.1)<br/>Sheet 1: Import Accounting Journal (Rows 6..N)<br/>Sheet 2: Journal Entry Line Replacement (Rows 6..M)"]
         K["Single-Sheet Mapper (v46 / v47 / v48)<br/>Sheet 1: Submit Accounting Journal (96 Cols, Rows 6..M)"]
@@ -353,7 +353,7 @@ python run_agent.py --source "source/Accounting_Journal_Raw_LE01_202501.xlsx" --
 | **`U`** | `21` | **External Reference ID** | Mapped from `JournalLineExternalReferenceID`. |
 | **`V`** | `22` | **Budget Date** | Mapped from `BudgetDate` (`YYYY-MM-DD`). |
 | **`W`** | `23` | **Revenue Category** | Mapped from `Worktag_Revenue_Category_ID`. |
-| **`Y`** | `25` | **Spend Category** | **Looked up dynamically from `spend category 1.xlsx`** (155 accounts) using `Ledger Account` (`Col F`), with fallback to `Worktag_Spend_Category_ID`. |
+| **`Y`** | `25` | **Spend Category** | **Looked up dynamically from `Spend Categories.xlsx`** (159 accounts) using `Ledger Account` (`Col F`), with fallback to `Worktag_Spend_Category_ID`. |
 | **`AA`** | `27` | **Cost Center** | Mapped from `Worktag_Cost_Center_Reference_ID`, zero-padded to a **3-digit string** (`'000'`, `'070'`, `'090'`, `'200'`) with Excel text format `@`. |
 | **`AC`** | `29` | **Intercompany Affiliate** | Mapped from `Worktag_Intercompany_Affiliate_ID`, `IntercompanyAffiliate`, `Affliate Company`, `Affiliate Company`, or `Affiliate` if present in source (otherwise blank; all underscores in values completely removed with no spaces added, e.g. `'LE_04'` -> `'LE04'`). |
 | **`AE`** | `31` | **Balancing Worktag Affiliate** | Mapped from `Worktag_Business_Unit_ID` (or `OptionalBalancingWorktags_Business_Unit_ID`) via dynamic Row 5 header detection. |
@@ -378,7 +378,7 @@ For single-sheet Workday EIB templates, header and line fields are combined onto
 | **`AP`, `AQ`, `AR`** | `42, 43, 44` | **Debit Amount / Credit Amount / Currency** | `DebitAmount` (`#,##0.00`) / `CreditAmount` (`#,##0.00`) / `'USD'`. |
 | **`AZ`** | `52` | **Memo** | `LineMemo` (`NULL` or empty strictly mapped as `None` blank cell). |
 | **`BC`** | `55` | **Cost Center** | 3-digit string (`'000'`, `'070'`, `'090'`, `'200'`) with `@` text formatting. |
-| **`BE`** | `57` | **Spend Category** | Looked up from `spend category 1.xlsx` (155 accounts). |
+| **`BE`** | `57` | **Spend Category** | Looked up from `Spend Categories.xlsx` (159 accounts). |
 | **`BG`, `BI`, `BK`, `BM`** | `59, 61, 63, 65` | **Business Unit / Custom Org / Worktag 1 / Revenue Cat** | Mapped from corresponding `Worktag_*` columns in source. |
 
 ---
@@ -428,7 +428,8 @@ CSV-to-EIB-Agent/
 │   ├── Accounting_Journal_Raw_02_202601.xlsx         # Alternate 2026 raw source dataset
 │   ├── Accounting_Journal_RawAgg_01_202501.xlsx      # Alternate 2025 aggregated source dataset
 │   ├── FPEAST_HSTBAL_155_2023P05_20230711071408.csv  # Historical balance CSV source (189 lines)
-│   ├── spend category 1.xlsx                         # Master lookup table (155 Ledger Account -> Spend Category mappings)
+│   ├── Spend Categories.xlsx                         # Master lookup table (159 Ledger Account -> Spend Category mappings)
+│   ├── spend category 1.xlsx                         # Previous lookup table (155 Ledger Account -> Spend Category mappings)
 │   ├── spend category.xlsx                           # Previous lookup table (154 Ledger Account mappings)
 │   └── Spend Category Mapped Ledger Account.xlsx     # Legacy lookup table (108 Ledger Account mappings)
 ├── target/
