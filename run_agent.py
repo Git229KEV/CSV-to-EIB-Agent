@@ -494,6 +494,12 @@ def clean_amount(val):
         return None
 
 def clean_ledger_account(val):
+    """Cleans Ledger Account ID for Workday EIB mapping.
+    Pure numeric ledger accounts must be 5 digits only (e.g. legacy 9-digit
+    intercompany codes like '129900106' or '209900102' are normalized to their
+    5-digit Workday base account '12990' / '20990'). Alphanumeric subaccounts
+    containing letters or underscores (e.g. '18000_01_02') are preserved as text.
+    """
     if pd.isna(val) or val is None or str(val).strip() == "" or str(val).strip().upper() in ("NULL", "NONE", "NAN"):
         return None
     s = str(val).strip()
@@ -501,6 +507,8 @@ def clean_ledger_account(val):
         s = s[:-2]
     # Keep alphanumeric codes with letters or underscores as strings
     if s.isdigit():
+        if len(s) > 5:
+            s = s[:5]
         try:
             return int(s)
         except ValueError:

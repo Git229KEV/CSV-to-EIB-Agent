@@ -32,7 +32,7 @@ This skill provides comprehensive instructions, accounting domain rules, field s
   - `Line Key` (`Col C` / Col 3): Mapped directly from source `ROW_ID` or unique line identifier.
   - `Line Order` (`Col D` / Col 4): Mapped directly from source `LineOrder` or line sequence.
   - `Line Company` (`Col E` / Col 5): Line-level company identifier (e.g. `LE01`).
-  - `Ledger Account` (`Col F` / Col 6): General Ledger account number (pure numbers as int, alphanumeric subaccounts like `18000_01_02` as text).
+  - `Ledger Account` (`Col F` / Col 6): General Ledger account number (pure numeric accounts normalized to 5 digits only, e.g. `129900106` -> `12990`, `209900102` -> `20990`; alphanumeric subaccounts like `18000_01_02` preserved as text).
   - `Account Set` (`Col G` / Col 7): Mapped from parent account set (e.g. `ACCOUNT_SET`).
   - `Debit Amount` (`Col J` / Col 10): Numeric float. If zero in source, populated as `0.0`.
   - `Credit Amount` (`Col K` / Col 11): Numeric float. If zero in source, populated as `0.0`.
