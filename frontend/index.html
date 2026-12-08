@@ -119,64 +119,348 @@
     <!-- LEFT COLUMN: Operations & Setup (7 cols) -->
     <div class="lg:col-span-7 space-y-4">
 
-      <!-- PANEL 1: SOURCE FILE INPUT (SINGLE OR BULK UP TO 12 FILES) -->
+      <!-- PANEL 1: SOURCE ACCOUNTING DATA (FILE UPLOAD OR MICROSOFT FABRIC QUERY) -->
       <section class="bg-app-surface border border-app-border rounded-xl p-4 space-y-3 shadow-sm">
         <div class="flex items-center justify-between border-b border-app-border/60 pb-2">
           <div class="flex items-center space-x-2">
             <span class="w-5 h-5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-mono font-bold text-[10px]">1</span>
-            <h2 class="font-bold text-xs text-white uppercase tracking-wider">Source Accounting File</h2>
+            <h2 class="font-bold text-xs text-white uppercase tracking-wider">Source Accounting Data</h2>
           </div>
           <div class="flex items-center space-x-2">
             <span id="bulkCountBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-app-border">0 / 12 Queued</span>
-            <span class="text-[10px] font-mono text-zinc-400">.XLSX &amp; .CSV</span>
+            <span id="sourceFormatHintBadge" class="text-[10px] font-mono text-zinc-400">.XLSX &amp; .CSV</span>
           </div>
         </div>
 
-        <!-- Path input with Browse button (supports single or multi-select up to 12 files) -->
-        <div class="flex items-center space-x-2">
-          <div class="relative flex-1">
-            <i data-lucide="file-text" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5"></i>
-            <input 
-              type="text" 
-              id="sourcePathInput"
-              readonly
-              placeholder="Select or browse source accounting file(s) — single or bulk (max 12)..."
-              class="w-full bg-[#0b0d13] border border-app-border rounded-lg pl-9 pr-3 py-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition"
-            />
+        <!-- Source Input Mode Switcher: Upload File vs Microsoft Fabric Query -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#0b0d13] border border-app-border/80">
+          <button
+            type="button"
+            id="tabSourceUpload"
+            onclick="switchSourceInputMode('upload')"
+            class="px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 transition"
+          >
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Upload Local File (.xlsx / .csv)</span>
+          </button>
+          <button
+            type="button"
+            id="tabSourceFabric"
+            onclick="switchSourceInputMode('fabric')"
+            class="px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 text-zinc-400 hover:text-zinc-200 border border-transparent transition"
+          >
+            <i data-lucide="database" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span>Query Microsoft Fabric (OneView-Prod)</span>
+          </button>
+        </div>
+
+        <!-- MODE A: LOCAL FILE UPLOAD -->
+        <div id="sourceUploadPane" class="space-y-3">
+          <!-- Path input with Browse button (supports single or multi-select up to 12 files) -->
+          <div class="flex items-center space-x-2">
+            <div class="relative flex-1">
+              <i data-lucide="file-text" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5"></i>
+              <input 
+                type="text" 
+                id="sourcePathInput"
+                readonly
+                placeholder="Select or browse source accounting file(s) — single or bulk (max 12)..."
+                class="w-full bg-[#0b0d13] border border-app-border rounded-lg pl-9 pr-3 py-2 text-xs font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition"
+              />
+            </div>
+            
+            <button 
+              id="btnBrowseSource"
+              onclick="browseSourceFile(false)" 
+              class="px-3.5 py-2 rounded-lg font-mono font-bold text-xs bg-app-elevated hover:bg-zinc-700 text-white border border-app-border flex items-center space-x-1.5 transition hover:scale-[1.02]"
+              title="Browse local drive for 1 to 12 source files (.xlsx or .csv)"
+            >
+              <i data-lucide="folder-search" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Browse File...</span>
+            </button>
+
+            <button 
+              id="btnAddMoreFiles"
+              onclick="browseSourceFile(true)" 
+              class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center space-x-1 transition"
+              title="Add more files to the queue (max 12)"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add</span>
+            </button>
+
+            <button 
+              id="btnClearAllFiles"
+              onclick="clearFileQueue()" 
+              class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center space-x-1 transition"
+              title="Clear all selected source files"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Clear All</span>
+            </button>
+            
+            <!-- Hidden fallback input (supports multiple selection up to 12 files) -->
+            <input type="file" id="fallbackFileInput" class="hidden" accept=".xlsx,.xls,.csv" multiple />
           </div>
-          
-          <button 
-            id="btnBrowseSource"
-            onclick="browseSourceFile(false)" 
-            class="px-3.5 py-2 rounded-lg font-mono font-bold text-xs bg-app-elevated hover:bg-zinc-700 text-white border border-app-border flex items-center space-x-1.5 transition hover:scale-[1.02]"
-            title="Browse local drive for 1 to 12 source files (.xlsx or .csv)"
-          >
-            <i data-lucide="folder-search" class="w-3.5 h-3.5 text-emerald-400"></i>
-            <span>Browse File...</span>
-          </button>
+        </div>
 
-          <button 
-            id="btnAddMoreFiles"
-            onclick="browseSourceFile(true)" 
-            class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center space-x-1 transition"
-            title="Add more files to the queue (max 12)"
-          >
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Add</span>
-          </button>
+        <!-- MODE B: MICROSOFT FABRIC DIRECT QUERY (OneView-Prod > wh_oneview) -->
+        <div id="sourceFabricPane" class="hidden space-y-2.5">
+          <!-- Fabric Warehouse Header & Connection Toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0b0d13] border border-sky-500/30 text-[11px] font-mono">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span class="text-zinc-300">Microsoft Fabric &rsaquo;</span>
+              <span id="fabricWorkspaceLabel" class="text-sky-400 font-bold">OneView-Prod</span>
+              <span class="text-zinc-500">&rsaquo;</span>
+              <span id="fabricDatabaseLabel" class="text-white font-bold">wh_oneview</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span id="fabricConnBadge" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Endpoint Not Set</span>
+              <button
+                type="button"
+                onclick="toggleFabricSettings()"
+                class="px-2 py-1 rounded bg-app-elevated hover:bg-zinc-700 text-zinc-200 border border-app-border flex items-center space-x-1 text-[10px] transition"
+                title="Configure Microsoft Fabric SQL Analytics Endpoint & Authentication"
+              >
+                <i data-lucide="sliders-horizontal" class="w-3 h-3 text-sky-400"></i>
+                <span>Connection Settings</span>
+              </button>
+            </div>
+          </div>
 
-          <button 
-            id="btnClearAllFiles"
-            onclick="clearFileQueue()" 
-            class="hidden px-2.5 py-2 rounded-lg font-mono font-bold text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center space-x-1 transition"
-            title="Clear all selected source files"
-          >
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Clear All</span>
-          </button>
-          
-          <!-- Hidden fallback input (supports multiple selection up to 12 files) -->
-          <input type="file" id="fallbackFileInput" class="hidden" accept=".xlsx,.xls,.csv" multiple />
+          <!-- Collapsible Fabric Connection Settings -->
+          <div id="fabricSettingsBox" class="p-3 rounded-lg bg-[#0b0d13] border border-app-border space-y-2.5 text-[11px] font-mono">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="sm:col-span-2 space-y-1">
+                <label class="text-[10px] text-zinc-400 uppercase tracking-wider">Fabric SQL Connection String (Server Endpoint)</label>
+                <input
+                  type="text"
+                  id="fabricServerInput"
+                  placeholder="e.g. xxxxxxxx-xxxx.datawarehouse.fabric.microsoft.com"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10px] text-zinc-400 uppercase tracking-wider">Warehouse / Database</label>
+                <input
+                  type="text"
+                  id="fabricDatabaseInput"
+                  value="wh_oneview"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="space-y-1">
+                <label class="text-[10px] text-zinc-400 uppercase tracking-wider">Authentication</label>
+                <select
+                  id="fabricAuthSelect"
+                  onchange="onFabricAuthModeChange()"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500"
+                >
+                  <option value="ActiveDirectoryInteractive">Entra ID Interactive SSO (Browser)</option>
+                  <option value="ActiveDirectoryIntegrated">Entra ID Integrated (Windows)</option>
+                  <option value="ActiveDirectoryServicePrincipal">Service Principal (Client ID/Secret)</option>
+                  <option value="SqlPassword">SQL Auth (User/Pass)</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label id="fabricUserLabel" class="text-[10px] text-zinc-400 uppercase tracking-wider">User Email (Optional Hint)</label>
+                <input
+                  type="text"
+                  id="fabricUserInput"
+                  placeholder="name@company.com"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div id="fabricSecretGroup" class="hidden space-y-1">
+                <label class="text-[10px] text-zinc-400 uppercase tracking-wider">Secret / Password</label>
+                <input
+                  type="password"
+                  id="fabricSecretInput"
+                  placeholder="Enter secret or password..."
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="text-[10px] text-zinc-500">Saved locally in <code class="text-zinc-400">fabric_config.json</code> (never pushed to GitHub).</span>
+              <div class="flex items-center space-x-2">
+                <button
+                  type="button"
+                  id="btnTestFabric"
+                  onclick="testFabricConn()"
+                  class="px-2.5 py-1 rounded bg-app-elevated hover:bg-zinc-700 text-zinc-200 border border-app-border text-[11px] font-bold transition"
+                >
+                  Test Connection
+                </button>
+                <button
+                  type="button"
+                  onclick="saveFabricSettings()"
+                  class="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold transition"
+                >
+                  Save Settings
+                </button>
+              </div>
+            </div>
+            <div id="fabricSettingsMsg" class="hidden text-[11px] px-2.5 py-1.5 rounded border"></div>
+          </div>
+
+          <!-- Dropdown Query Parameters (Company, Fiscal Year, From Period, To Period) -->
+          <div class="p-3 rounded-lg bg-[#0b0d13] border border-app-border/80 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <!-- Company Dropdown -->
+              <div class="sm:col-span-2 space-y-1">
+                <div class="flex items-center justify-between">
+                  <label for="fabricCompanySelect" class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Company (Key &amp; Code)</label>
+                  <button
+                    type="button"
+                    id="btnRefreshCompanies"
+                    onclick="loadFabricCompanies()"
+                    class="text-[10px] font-mono text-sky-400 hover:text-sky-300 flex items-center space-x-1 transition"
+                    title="Fetch live company list from [gold].[DimCompany]"
+                  >
+                    <i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i>
+                    <span>Sync DimCompany</span>
+                  </button>
+                </div>
+                <select
+                  id="fabricCompanySelect"
+                  onchange="onFabricParamsChange()"
+                  class="w-full bg-app-surface border border-app-border rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                >
+                  <option value="1|01">LE01 (CompanyKey 1 / Code 01)</option>
+                  <option value="2|02">LE02 (CompanyKey 2 / Code 02)</option>
+                  <option value="3|03">LE03 (CompanyKey 3 / Code 03)</option>
+                  <option value="4|04">LE04 (CompanyKey 4 / Code 04)</option>
+                  <option value="5|05">LE05 (CompanyKey 5 / Code 05)</option>
+                  <option value="6|06">LE06 (CompanyKey 6 / Code 06)</option>
+                  <option value="7|07">LE07 (CompanyKey 7 / Code 07)</option>
+                  <option value="8|08">LE08 (CompanyKey 8 / Code 08)</option>
+                  <option value="custom">Custom CompanyKey / Code...</option>
+                </select>
+              </div>
+
+              <!-- Fiscal Year Dropdown -->
+              <div class="space-y-1">
+                <label for="fabricYearSelect" class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Fiscal Year</label>
+                <select
+                  id="fabricYearSelect"
+                  onchange="onFabricParamsChange()"
+                  class="w-full bg-app-surface border border-app-border rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                >
+                  <option value="2023">2023</option>
+                  <option value="2024">2024</option>
+                  <option value="2025">2025</option>
+                  <option value="2026" selected>2026</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
+
+              <!-- Period Range Mode / From-To -->
+              <div class="grid grid-cols-2 gap-1.5">
+                <div class="space-y-1">
+                  <label for="fabricFromPeriodSelect" class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">From Per.</label>
+                  <select
+                    id="fabricFromPeriodSelect"
+                    onchange="onFabricFromPeriodChange()"
+                    class="w-full bg-app-surface border border-app-border rounded-lg px-2 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="1" selected>P01</option>
+                    <option value="2">P02</option>
+                    <option value="3">P03</option>
+                    <option value="4">P04</option>
+                    <option value="5">P05</option>
+                    <option value="6">P06</option>
+                    <option value="7">P07</option>
+                    <option value="8">P08</option>
+                    <option value="9">P09</option>
+                    <option value="10">P10</option>
+                    <option value="11">P11</option>
+                    <option value="12">P12</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label for="fabricToPeriodSelect" class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">To Per.</label>
+                  <select
+                    id="fabricToPeriodSelect"
+                    onchange="onFabricParamsChange()"
+                    class="w-full bg-app-surface border border-app-border rounded-lg px-2 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="1" selected>P01</option>
+                    <option value="2">P02</option>
+                    <option value="3">P03</option>
+                    <option value="4">P04</option>
+                    <option value="5">P05</option>
+                    <option value="6">P06</option>
+                    <option value="7">P07</option>
+                    <option value="8">P08</option>
+                    <option value="9">P09</option>
+                    <option value="10">P10</option>
+                    <option value="11">P11</option>
+                    <option value="12">P12</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Custom Company Key/Code inputs -->
+            <div id="fabricCustomCompanyRow" class="hidden grid grid-cols-2 gap-2 pt-1">
+              <div class="space-y-1">
+                <label class="text-[10px] font-mono text-zinc-400 uppercase">Custom @CompanyKey (INT)</label>
+                <input
+                  type="number"
+                  id="fabricCustomKeyInput"
+                  value="1"
+                  min="1"
+                  oninput="onFabricParamsChange()"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10px] font-mono text-zinc-400 uppercase">Custom @CompanyCode (2 chars)</label>
+                <input
+                  type="text"
+                  id="fabricCustomCodeInput"
+                  value="01"
+                  maxlength="2"
+                  oninput="onFabricParamsChange()"
+                  class="w-full bg-app-surface border border-app-border rounded-md px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+            </div>
+
+            <!-- Live SQL Parameters Preview & Fetch Actions -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-app-border/50">
+              <code id="fabricParamPreview" class="text-[10px] font-mono text-sky-300/90">
+                @CompanyKey=1 | @CompanyCode='01' | @From=202601 | @To=202601
+              </code>
+              <div class="flex items-center space-x-2">
+                <button
+                  type="button"
+                  id="btnFetchFabric"
+                  onclick="runFabricQuery(false)"
+                  class="px-3.5 py-1.5 rounded-lg font-mono font-bold text-xs bg-sky-600 hover:bg-sky-500 text-white flex items-center space-x-1.5 transition shadow-sm"
+                >
+                  <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                  <span id="btnFetchFabricText">Fetch from Fabric</span>
+                </button>
+                <button
+                  type="button"
+                  id="btnAddFabricQuery"
+                  onclick="runFabricQuery(true)"
+                  class="px-2.5 py-1.5 rounded-lg font-mono font-bold text-xs bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center space-x-1 transition"
+                  title="Run query and append result to the bulk queue (max 12)"
+                >
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Add to Queue</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Queued Files List (shown when 1+ files queued, max 12) -->
@@ -192,7 +476,7 @@
         <div id="sourceDetailsCard" class="p-2.5 rounded-lg bg-[#0b0d13] border border-app-border/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
           <div class="flex items-center space-x-2">
             <span class="text-zinc-400">Active Source:</span>
-            <span id="sourceFileNameLabel" class="text-zinc-400 italic">Auto-detects schema &amp; columns upon upload (.xlsx / .csv)</span>
+            <span id="sourceFileNameLabel" class="text-zinc-400 italic">Auto-detects schema &amp; columns upon upload or Fabric query</span>
           </div>
           <div class="flex items-center space-x-2">
             <span id="schemaDiscoveryBadge" class="text-emerald-400 font-semibold flex items-center gap-1">
@@ -622,6 +906,8 @@
     let lastGeneratedFile = "";
     let isClaudeAiActive = false;
     let claudeAgentStatus = null;
+    let currentSourceInputMode = "upload"; // "upload" or "fabric"
+    let fabricStatus = null;
 
     const TEMPLATES = {
       'v45': { version: 'v45.1', file: 'Import_Accounting_Journal_v45.1.template.xlsx', name: 'Two-Sheet Relational' },
@@ -659,6 +945,7 @@
     document.addEventListener("DOMContentLoaded", async () => {
       await loadDefaultPaths();
       await initClaudeAgent();
+      await initFabricConnector();
 
       // Setup fallback multi-file input (stages actual file bytes via Native IPC, enforces 12 max)
       const fallbackInput = document.getElementById("fallbackFileInput");
@@ -697,6 +984,346 @@
 
       lucide.createIcons();
     });
+
+    // =========================================================================
+    // MICROSOFT FABRIC (OneView-Prod > wh_oneview) QUERY CONNECTOR UI
+    // =========================================================================
+    async function initFabricConnector() {
+      try {
+        const api = await getApi();
+        if (!api || !api.get_fabric_status) return;
+        const st = await api.get_fabric_status();
+        if (st && st.success) {
+          fabricStatus = st;
+          applyFabricStatusUI(st);
+        }
+      } catch (err) {
+        console.warn("initFabricConnector error:", err);
+      }
+      onFabricParamsChange();
+    }
+
+    function applyFabricStatusUI(st) {
+      const wsLbl = document.getElementById("fabricWorkspaceLabel");
+      const dbLbl = document.getElementById("fabricDatabaseLabel");
+      const badge = document.getElementById("fabricConnBadge");
+      const srvIn = document.getElementById("fabricServerInput");
+      const dbIn = document.getElementById("fabricDatabaseInput");
+      const authSel = document.getElementById("fabricAuthSelect");
+      const usrIn = document.getElementById("fabricUserInput");
+      const secIn = document.getElementById("fabricSecretInput");
+      const box = document.getElementById("fabricSettingsBox");
+
+      if (wsLbl && st.workspace) wsLbl.innerText = st.workspace;
+      if (dbLbl && st.database) dbLbl.innerText = st.database;
+      if (srvIn && st.server) srvIn.value = st.server;
+      if (dbIn && st.database) dbIn.value = st.database;
+      if (authSel && st.auth_mode) authSel.value = st.auth_mode;
+      if (usrIn && st.username) usrIn.value = st.username;
+      if (secIn) {
+        secIn.value = "";
+        secIn.placeholder = st.has_secret ? "Secret saved (leave blank to keep)" : "Enter secret or password...";
+      }
+      onFabricAuthModeChange();
+
+      if (badge) {
+        if (st.configured) {
+          badge.innerText = `Ready (${st.odbc_driver ? "ODBC OK" : "No ODBC"})`;
+          badge.className = "text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold";
+          if (box) box.classList.add("hidden");
+        } else {
+          badge.innerText = "Endpoint Not Set";
+          badge.className = "text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
+          if (box) box.classList.remove("hidden");
+        }
+      }
+    }
+
+    function switchSourceInputMode(mode) {
+      currentSourceInputMode = mode === "fabric" ? "fabric" : "upload";
+      const tabUp = document.getElementById("tabSourceUpload");
+      const tabFab = document.getElementById("tabSourceFabric");
+      const paneUp = document.getElementById("sourceUploadPane");
+      const paneFab = document.getElementById("sourceFabricPane");
+      const hint = document.getElementById("sourceFormatHintBadge");
+
+      if (currentSourceInputMode === "fabric") {
+        tabUp.className = "px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 text-zinc-400 hover:text-zinc-200 border border-transparent transition";
+        tabFab.className = "px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 bg-sky-500/15 text-sky-400 border border-sky-500/40 transition";
+        paneUp.classList.add("hidden");
+        paneFab.classList.remove("hidden");
+        if (hint) hint.innerText = "FABRIC T-SQL";
+      } else {
+        tabUp.className = "px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 transition";
+        tabFab.className = "px-3 py-1.5 rounded-md font-mono font-bold text-[11px] flex items-center justify-center space-x-1.5 text-zinc-400 hover:text-zinc-200 border border-transparent transition";
+        paneUp.classList.remove("hidden");
+        paneFab.classList.add("hidden");
+        if (hint) hint.innerText = ".XLSX & .CSV";
+      }
+      lucide.createIcons();
+    }
+
+    function toggleFabricSettings() {
+      const box = document.getElementById("fabricSettingsBox");
+      if (box) box.classList.toggle("hidden");
+    }
+
+    function onFabricAuthModeChange() {
+      const auth = document.getElementById("fabricAuthSelect")?.value || "ActiveDirectoryInteractive";
+      const lbl = document.getElementById("fabricUserLabel");
+      const usr = document.getElementById("fabricUserInput");
+      const secGrp = document.getElementById("fabricSecretGroup");
+
+      if (auth === "ActiveDirectoryServicePrincipal") {
+        if (lbl) lbl.innerText = "App Client ID";
+        if (usr) usr.placeholder = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
+        if (secGrp) secGrp.classList.remove("hidden");
+      } else if (auth === "SqlPassword") {
+        if (lbl) lbl.innerText = "SQL Username";
+        if (usr) usr.placeholder = "sql_username";
+        if (secGrp) secGrp.classList.remove("hidden");
+      } else if (auth === "ActiveDirectoryIntegrated") {
+        if (lbl) lbl.innerText = "Windows SSO (Auto)";
+        if (usr) usr.placeholder = "(Automatic)";
+        if (secGrp) secGrp.classList.add("hidden");
+      } else {
+        if (lbl) lbl.innerText = "User Email (Optional Hint)";
+        if (usr) usr.placeholder = "name@company.com";
+        if (secGrp) secGrp.classList.add("hidden");
+      }
+    }
+
+    function showFabricSettingsMsg(text, isError = false) {
+      const el = document.getElementById("fabricSettingsMsg");
+      if (!el) return;
+      el.innerText = text;
+      el.className = isError
+        ? "text-[11px] px-2.5 py-1.5 rounded border bg-red-500/10 border-red-500/30 text-red-300"
+        : "text-[11px] px-2.5 py-1.5 rounded border bg-emerald-500/10 border-emerald-500/30 text-emerald-300";
+    }
+
+    async function saveFabricSettings() {
+      const api = await getApi();
+      if (!api || !api.set_fabric_config) return false;
+      const server = document.getElementById("fabricServerInput")?.value.trim() || "";
+      const database = document.getElementById("fabricDatabaseInput")?.value.trim() || "wh_oneview";
+      const auth_mode = document.getElementById("fabricAuthSelect")?.value || "ActiveDirectoryInteractive";
+      const username = document.getElementById("fabricUserInput")?.value.trim() || "";
+      const rawSec = document.getElementById("fabricSecretInput")?.value.trim() || "";
+      const secret = rawSec ? rawSec : (fabricStatus && fabricStatus.has_secret ? "__UNCHANGED__" : "");
+
+      const res = await api.set_fabric_config(server, database, "OneView-Prod", auth_mode, username, secret);
+      if (res && res.success) {
+        fabricStatus = res.status;
+        applyFabricStatusUI(res.status);
+        showFabricSettingsMsg("Fabric connection settings saved locally in fabric_config.json.", false);
+        logToConsole(`[Fabric] Saved connection config: ${database} @ ${server || "(endpoint blank)"} (${auth_mode})`);
+        return true;
+      } else {
+        showFabricSettingsMsg((res && res.error) || "Failed to save Fabric settings.", true);
+        return false;
+      }
+    }
+
+    async function testFabricConn() {
+      await saveFabricSettings();
+      const btn = document.getElementById("btnTestFabric");
+      const api = await getApi();
+      if (!api || !api.test_fabric_connection) return;
+
+      if (btn) { btn.disabled = true; btn.innerText = "Connecting..."; }
+      showFabricSettingsMsg("Connecting to Microsoft Fabric (sign in if browser popup opens)...", false);
+      logToConsole("[Fabric] Testing connection to Microsoft Fabric > OneView-Prod > wh_oneview...");
+
+      try {
+        const res = await api.test_fabric_connection();
+        if (res && res.success) {
+          showFabricSettingsMsg(`Connected: ${res.message} | User: ${res.user || "Entra ID"}`, false);
+          logToConsole(`[Fabric] Connection OK: ${res.message}`);
+          const badge = document.getElementById("fabricConnBadge");
+          if (badge) {
+            badge.innerText = "Connected";
+            badge.className = "text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold";
+          }
+        } else {
+          showFabricSettingsMsg(`Connection failed: ${(res && res.error) || "Unknown error"}`, true);
+          logToConsole(`[Fabric] Connection failed: ${(res && res.error) || "Unknown error"}`);
+        }
+      } catch (err) {
+        showFabricSettingsMsg(`Error: ${err.message}`, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "Test Connection"; }
+      }
+    }
+
+    async function loadFabricCompanies() {
+      const btn = document.getElementById("btnRefreshCompanies");
+      const api = await getApi();
+      if (!api || !api.fetch_fabric_companies) return;
+
+      if (btn) btn.disabled = true;
+      logToConsole("[Fabric] Syncing company dropdown from [gold].[DimCompany]...");
+      try {
+        const res = await api.fetch_fabric_companies();
+        if (res && res.success && Array.isArray(res.companies) && res.companies.length > 0) {
+          const sel = document.getElementById("fabricCompanySelect");
+          if (sel) {
+            const prevVal = sel.value;
+            sel.innerHTML = res.companies.map(c =>
+              `<option value="${c.company_key}|${c.company_code}">${c.label}</option>`
+            ).join("") + `<option value="custom">Custom CompanyKey / Code...</option>`;
+            if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+          }
+          onFabricParamsChange();
+          logToConsole(`[Fabric] Loaded ${res.companies.length} companies from [gold].[DimCompany].`);
+        } else {
+          logToConsole(`[Fabric] Could not sync DimCompany: ${(res && res.error) || "Check connection settings."}`);
+        }
+      } catch (err) {
+        logToConsole(`[Fabric] Sync error: ${err.message}`);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function onFabricFromPeriodChange() {
+      const fromSel = document.getElementById("fabricFromPeriodSelect");
+      const toSel = document.getElementById("fabricToPeriodSelect");
+      if (fromSel && toSel) {
+        toSel.value = fromSel.value;
+      }
+      onFabricParamsChange();
+    }
+
+    function getSelectedFabricParams() {
+      const compVal = document.getElementById("fabricCompanySelect")?.value || "1|01";
+      let companyKey = 1;
+      let companyCode = "01";
+      if (compVal === "custom") {
+        companyKey = parseInt(document.getElementById("fabricCustomKeyInput")?.value || "1", 10) || 1;
+        companyCode = (document.getElementById("fabricCustomCodeInput")?.value || "01").trim().padStart(2, "0").slice(0, 2);
+      } else {
+        const parts = compVal.split("|");
+        companyKey = parseInt(parts[0], 10) || 1;
+        companyCode = (parts[1] || "01").trim().padStart(2, "0").slice(0, 2);
+      }
+      const year = parseInt(document.getElementById("fabricYearSelect")?.value || "2026", 10) || 2026;
+      const fromPeriod = parseInt(document.getElementById("fabricFromPeriodSelect")?.value || "1", 10) || 1;
+      const toPeriod = parseInt(document.getElementById("fabricToPeriodSelect")?.value || String(fromPeriod), 10) || fromPeriod;
+      return {
+        companyKey,
+        companyCode,
+        fromYear: year,
+        fromPeriod,
+        toYear: year,
+        toPeriod,
+        fromFyp: year * 100 + fromPeriod,
+        toFyp: year * 100 + toPeriod
+      };
+    }
+
+    function onFabricParamsChange() {
+      const compVal = document.getElementById("fabricCompanySelect")?.value || "1|01";
+      const customRow = document.getElementById("fabricCustomCompanyRow");
+      if (customRow) {
+        if (compVal === "custom") customRow.classList.remove("hidden");
+        else customRow.classList.add("hidden");
+      }
+      const p = getSelectedFabricParams();
+      const prev = document.getElementById("fabricParamPreview");
+      if (prev) {
+        prev.innerText = `@CompanyKey=${p.companyKey} | @CompanyCode='${p.companyCode}' | @From=${p.fromFyp} | @To=${p.toFyp}`;
+      }
+    }
+
+    async function runFabricQuery(appendToQueue = false) {
+      const api = await getApi();
+      if (!api || !api.query_fabric_journal) {
+        logToConsole("[ERROR] Microsoft Fabric query bridge is unavailable.");
+        return false;
+      }
+
+      // If endpoint isn't saved yet, open settings box and try saving whatever is typed
+      const srvVal = document.getElementById("fabricServerInput")?.value.trim() || "";
+      if (!srvVal && (!fabricStatus || !fabricStatus.configured)) {
+        const box = document.getElementById("fabricSettingsBox");
+        if (box) box.classList.remove("hidden");
+        showFabricSettingsMsg("Please enter your Fabric SQL Analytics Endpoint first (Fabric > OneView-Prod > wh_oneview > Settings > SQL connection string).", true);
+        logToConsole("[Fabric] Endpoint required: open Connection Settings and paste your wh_oneview SQL connection string.");
+        return false;
+      }
+      if (srvVal && (!fabricStatus || fabricStatus.server !== srvVal)) {
+        await saveFabricSettings();
+      }
+
+      const p = getSelectedFabricParams();
+      if (p.fromFyp > p.toFyp) {
+        logToConsole(`[ERROR] From Period (${p.fromFyp}) cannot be greater than To Period (${p.toFyp}).`);
+        return false;
+      }
+
+      const btn = document.getElementById("btnFetchFabric");
+      const btnText = document.getElementById("btnFetchFabricText");
+      const btnAdd = document.getElementById("btnAddFabricQuery");
+      if (btn) btn.disabled = true;
+      if (btnAdd) btnAdd.disabled = true;
+      if (btnText) btnText.innerText = "Querying Fabric...";
+      document.getElementById("statusBarState").innerText = "Querying Microsoft Fabric...";
+
+      logToConsole(`\n[Fabric] Running OneView-Prod > wh_oneview query: LE${p.companyCode} (Key=${p.companyKey}), Period ${p.fromFyp}..${p.toFyp}...`);
+
+      try {
+        const res = await api.query_fabric_journal(
+          p.companyKey,
+          p.companyCode,
+          p.fromYear,
+          p.fromPeriod,
+          p.toYear,
+          p.toPeriod,
+          selectedTemplateId
+        );
+        if (!res || !res.success) {
+          const msg = (res && res.error) || "Fabric query returned no data.";
+          logToConsole(`[Fabric ERROR] ${msg}`);
+          document.getElementById("execBadge").innerText = "FABRIC QUERY ISSUE";
+          document.getElementById("execMessage").innerText = msg;
+          document.getElementById("statusBarState").innerText = "Fabric Query Error";
+          return false;
+        }
+
+        const entry = {
+          filepath: res.filepath,
+          filename: res.filename,
+          size: res.size || 0,
+          total_rows: res.total_rows,
+          total_journals: res.total_journals,
+          format: "FABRIC-SQL",
+          auto_discovered_mappings: res.auto_discovered_mappings || [],
+          intercompany_source_col: res.intercompany_source_col,
+          unmapped_populated_columns: res.unmapped_populated_columns || [],
+        };
+
+        await applySelectedFiles([entry], !!appendToQueue);
+
+        // Suggest output filename automatically in single-file mode if empty
+        const outInput = document.getElementById("outputFileNameInput");
+        if (outInput && queuedFiles.length === 1 && !outInput.value.trim() && res.suggested_output_name) {
+          outInput.value = res.suggested_output_name;
+        }
+
+        logToConsole(`[Fabric] Fetched ${res.total_rows} line(s) across ${res.total_journals} journal(s) in ${res.elapsed_seconds}s -> Ready for EIB Ingestion.`);
+        document.getElementById("statusBarState").innerText = "Fabric Data Ready";
+        return true;
+      } catch (err) {
+        logToConsole(`[Fabric ERROR] ${err.message}`);
+        document.getElementById("statusBarState").innerText = "Fabric Query Error";
+        return false;
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnAdd) btnAdd.disabled = false;
+        if (btnText) btnText.innerText = "Fetch from Fabric";
+      }
+    }
 
     // Engine & Claude AI Configuration
     let selectedEngineMode = "local"; // "local" or "claude"
@@ -1271,11 +1898,17 @@
         return;
       }
 
+      // If user is on the Microsoft Fabric tab and hasn't fetched yet, fetch automatically first!
+      if (queuedFiles.length === 0 && currentSourceInputMode === "fabric") {
+        const fetchedOk = await runFabricQuery(false);
+        if (!fetchedOk) return;
+      }
+
       const srcName = currentSourcePath || currentSourceFilename;
       if (!srcName) {
-        logToConsole(`[ERROR] Please browse and select a source accounting file (.xlsx or .csv) in Step 1 first.`);
-        document.getElementById("execBadge").innerText = "SOURCE FILE REQUIRED";
-        document.getElementById("execMessage").innerText = "Please click 'Browse File...' in Step 1 to upload your source accounting file.";
+        logToConsole(`[ERROR] Please browse a local source file OR query Microsoft Fabric in Step 1 first.`);
+        document.getElementById("execBadge").innerText = "SOURCE DATA REQUIRED";
+        document.getElementById("execMessage").innerText = "Please upload a source file or fetch data from Microsoft Fabric in Step 1.";
         return;
       }
 

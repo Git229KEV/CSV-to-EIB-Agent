@@ -31,6 +31,7 @@ from run_agent import (
     MAX_BULK_FILES
 )
 from claude_agent import get_claude_agent
+from fabric_connector import get_fabric_connector
 
 class DesktopApi:
     """Native Python API bridge callable directly from frontend JavaScript in desktop environment."""
@@ -66,6 +67,76 @@ class DesktopApi:
         try:
             agent = get_claude_agent()
             return agent.test_connection()
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def get_fabric_status(self):
+        """Returns Microsoft Fabric Warehouse connection config, ODBC driver status, and company list."""
+        try:
+            fc = get_fabric_connector()
+            return {"success": True, **fc.get_status()}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def set_fabric_config(self, server=None, database=None, workspace=None, auth_mode=None, username=None, secret=None):
+        """Saves Microsoft Fabric SQL endpoint & auth settings locally in fabric_config.json."""
+        try:
+            fc = get_fabric_connector()
+            ok = fc.save_config(
+                server=server,
+                database=database,
+                workspace=workspace,
+                auth_mode=auth_mode,
+                username=username,
+                secret=secret,
+            )
+            return {"success": ok, "status": fc.get_status()}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def test_fabric_connection(self):
+        """Tests live connectivity to Microsoft Fabric (OneView-Prod > wh_oneview)."""
+        try:
+            fc = get_fabric_connector()
+            return fc.test_connection()
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def fetch_fabric_companies(self):
+        """Loads distinct CompanyKey and CompanyCode entries live from [gold].[DimCompany]."""
+        try:
+            fc = get_fabric_connector()
+            return fc.fetch_companies()
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def query_fabric_journal(self, company_key, company_code, from_year, from_period, to_year=None, to_period=None, target_template="v45"):
+        """Runs the parameterized Fabric wh_oneview GL query, stages results as CSV, and runs offline schema analysis."""
+        try:
+            fc = get_fabric_connector()
+            res = fc.execute_journal_query(
+                company_key=company_key,
+                company_code=company_code,
+                from_year=from_year,
+                from_period=from_period,
+                to_year=to_year,
+                to_period=to_period,
+            )
+            if not res.get("success"):
+                return res
+
+            schema = {}
+            try:
+                tpl_path = resolve_target_file(target_template)
+                schema = run_agent_analyze_schema(res["filepath"], tpl_path, use_claude=False)
+            except Exception:
+                schema = {}
+
+            res["source_columns"] = schema.get("source_columns", res.get("columns", []))
+            res["intercompany_source_col"] = schema.get("intercompany_source_col")
+            res["auto_discovered_mappings"] = schema.get("auto_discovered_mappings", [])
+            res["unmapped_populated_columns"] = schema.get("unmapped_populated_columns", [])
+            return res
         except Exception as e:
             return {"success": False, "error": str(e)}
 

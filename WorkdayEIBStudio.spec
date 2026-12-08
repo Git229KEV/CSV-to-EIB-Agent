@@ -35,6 +35,9 @@ a = Analysis(
         'datetime',
         'shutil',
         'claude_agent',
+        'fabric_connector',
+        'pyodbc',
+        'decimal',
         'json',
         'urllib.request',
         'urllib.error'
