@@ -8,6 +8,7 @@ dist/
 # Local config & secrets
 claude_config.json
 fabric_config.json
+fabric_token_cache.bin
 
 # Python cache
 __pycache__/

@@ -3,6 +3,7 @@ import sys
 import csv
 import json
 import time
+import struct
 import tempfile
 import datetime
 from decimal import Decimal
@@ -12,8 +13,20 @@ try:
 except ImportError:
     pyodbc = None
 
+try:
+    import msal
+except ImportError:
+    msal = None
+
 
 CONFIG_FILE = os.path.join(os.path.abspath("."), "fabric_config.json")
+TOKEN_CACHE_FILE = os.path.join(os.path.abspath("."), "fabric_token_cache.bin")
+
+# Official Microsoft first-party public client ID (same as Azure CLI / azure-identity InteractiveBrowserCredential)
+FABRIC_PUBLIC_CLIENT_ID = "04b07795-8ddb-461a-bbee-02f9e1bf7b46"
+FABRIC_AUTHORITY = "https://login.microsoftonline.com/organizations"
+FABRIC_SQL_SCOPES = ["https://database.windows.net/.default"]
+SQL_COPT_SS_ACCESS_TOKEN = 1256
 
 DEFAULT_WORKSPACE = "OneView-Prod"
 DEFAULT_DATABASE = "wh_oneview"
@@ -408,6 +421,36 @@ class FabricConnector:
 
     def __init__(self):
         self._config = self._load_config()
+        self._token_cache = self._load_token_cache()
+
+    def _load_token_cache(self):
+        if msal is None:
+            return None
+        cache = msal.SerializableTokenCache()
+        if os.path.exists(TOKEN_CACHE_FILE):
+            try:
+                with open(TOKEN_CACHE_FILE, "r", encoding="utf-8") as f:
+                    cache.deserialize(f.read())
+            except Exception:
+                pass
+        return cache
+
+    def _save_token_cache(self):
+        if self._token_cache is not None and self._token_cache.has_state_changed:
+            try:
+                with open(TOKEN_CACHE_FILE, "w", encoding="utf-8") as f:
+                    f.write(self._token_cache.serialize())
+            except Exception:
+                pass
+
+    def _clear_token_cache(self):
+        if msal is not None:
+            self._token_cache = msal.SerializableTokenCache()
+        if os.path.exists(TOKEN_CACHE_FILE):
+            try:
+                os.remove(TOKEN_CACHE_FILE)
+            except Exception:
+                pass
 
     def _load_config(self):
         cfg = {
@@ -444,7 +487,10 @@ class FabricConnector:
         if auth_mode is not None and str(auth_mode).strip():
             self._config["auth_mode"] = str(auth_mode).strip()
         if username is not None:
-            self._config["username"] = str(username).strip()
+            new_user = str(username).strip()
+            if new_user != self._config.get("username", ""):
+                self._clear_token_cache()
+            self._config["username"] = new_user
         if secret is not None:
             # Keep existing secret if caller passes empty placeholder when unchanged
             if str(secret).strip() != "__UNCHANGED__":
@@ -478,7 +524,49 @@ class FabricConnector:
             "config_file": CONFIG_FILE,
         }
 
-    def _build_connection_string(self):
+    def _acquire_interactive_token(self, force_refresh=False):
+        """Acquires an Entra ID access token for Fabric SQL via system browser SSO (avoids ODBC FA004 0x534)."""
+        if msal is None:
+            return None
+        if force_refresh:
+            self._clear_token_cache()
+        if self._token_cache is None:
+            self._token_cache = self._load_token_cache()
+
+        app = msal.PublicClientApplication(
+            client_id=FABRIC_PUBLIC_CLIENT_ID,
+            authority=FABRIC_AUTHORITY,
+            token_cache=self._token_cache,
+        )
+
+        login_hint = (self._config.get("username") or "").strip() or None
+        result = None
+
+        if not force_refresh:
+            accounts = app.get_accounts(username=login_hint) if login_hint else app.get_accounts()
+            if accounts:
+                result = app.acquire_token_silent(FABRIC_SQL_SCOPES, account=accounts[0])
+
+        if not result or "access_token" not in result:
+            result = app.acquire_token_interactive(
+                scopes=FABRIC_SQL_SCOPES,
+                login_hint=login_hint,
+                timeout=120,
+            )
+
+        self._save_token_cache()
+
+        if not result or "access_token" not in result:
+            err = (result or {}).get("error_description") or (result or {}).get("error") or "Interactive Microsoft sign-in was cancelled or failed."
+            raise RuntimeError(f"Microsoft Entra ID sign-in failed: {err}")
+
+        return result["access_token"]
+
+    def _build_token_struct(self, access_token):
+        token_bytes = access_token.encode("utf-16-le")
+        return struct.pack(f"<I{len(token_bytes)}s", len(token_bytes), token_bytes)
+
+    def _build_base_connection_string(self, timeout=30):
         if pyodbc is None:
             raise RuntimeError("Python package 'pyodbc' is not installed. Run: pip install pyodbc")
         driver, _ = detect_odbc_driver()
@@ -494,19 +582,22 @@ class FabricConnector:
                 "OneView-Prod > wh_oneview > Settings > SQL connection string and paste it in Fabric Settings."
             )
         database = (self._config.get("database") or DEFAULT_DATABASE).strip()
-        auth_mode = (self._config.get("auth_mode") or DEFAULT_AUTH_MODE).strip()
-        username = (self._config.get("username") or "").strip()
-        secret = (self._config.get("secret") or "").strip()
-
-        parts = [
+        return ";".join([
             f"DRIVER={{{driver}}}",
             f"SERVER={server}",
             f"DATABASE={database}",
             "Encrypt=yes",
             "TrustServerCertificate=no",
-            "Connection Timeout=30",
-        ]
+            f"Connection Timeout={timeout}",
+        ])
 
+    def _build_connection_string(self):
+        base_str = self._build_base_connection_string(timeout=30)
+        auth_mode = (self._config.get("auth_mode") or DEFAULT_AUTH_MODE).strip()
+        username = (self._config.get("username") or "").strip()
+        secret = (self._config.get("secret") or "").strip()
+
+        parts = [base_str]
         if auth_mode == "ActiveDirectoryInteractive":
             parts.append("Authentication=ActiveDirectoryInteractive")
             if username:
@@ -532,6 +623,32 @@ class FabricConnector:
         return ";".join(parts)
 
     def _connect(self, timeout=30):
+        auth_mode = (self._config.get("auth_mode") or DEFAULT_AUTH_MODE).strip()
+        # Use MSAL system-browser OAuth2 token + SQL_COPT_SS_ACCESS_TOKEN for Entra Interactive SSO
+        # This avoids ODBC Driver 18 FA004 (0x534 state 11) failures in desktop/WebView worker threads.
+        if auth_mode == "ActiveDirectoryInteractive" and msal is not None:
+            base_conn_str = self._build_base_connection_string(timeout=timeout)
+            access_token = self._acquire_interactive_token(force_refresh=False)
+            token_struct = self._build_token_struct(access_token)
+            try:
+                return pyodbc.connect(
+                    base_conn_str,
+                    attrs_before={SQL_COPT_SS_ACCESS_TOKEN: token_struct},
+                    timeout=timeout,
+                )
+            except Exception as first_err:
+                # If cached token was rejected/expired, retry once with fresh interactive browser sign-in
+                err_txt = str(first_err).lower()
+                if any(k in err_txt for k in ("token", "expired", "login failed", "fa004", "18456")):
+                    access_token = self._acquire_interactive_token(force_refresh=True)
+                    token_struct = self._build_token_struct(access_token)
+                    return pyodbc.connect(
+                        base_conn_str,
+                        attrs_before={SQL_COPT_SS_ACCESS_TOKEN: token_struct},
+                        timeout=timeout,
+                    )
+                raise
+
         conn_str = self._build_connection_string()
         return pyodbc.connect(conn_str, timeout=timeout)
 
